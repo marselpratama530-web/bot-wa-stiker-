@@ -5,7 +5,7 @@ const {
   downloadMediaMessage,
 } = require("@whiskeysockets/baileys");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
-const { Sticker, StickerTypes } = require("wa-sticker-formatter");
+const Jimp = require("jimp");
 const express = require("express");
 const pino = require("pino");
 
@@ -20,6 +20,12 @@ const model = genAI.getGenerativeModel({
   systemInstruction:
     "Kamu adalah asisten AI WhatsApp yang ramah, santai, cerdas, dan membalas pesan dengan bahasa Indonesia sehari-hari yang singkat dan natural.",
 });
+
+async function makeStickerBuffer(buffer) {
+  const image = await Jimp.read(buffer);
+  image.contain(512, 512);
+  return await image.getBufferAsync(Jimp.MIME_PNG);
+}
 
 async function startBot() {
   const { state, saveCreds } = await useMultiFileAuthState("auth_info");
@@ -45,7 +51,7 @@ async function startBot() {
         }
       }, 4000);
     } else {
-      console.log("PERINGATAN: Variabel PHONE_NUMBER belum diisi di Render!");
+      console.log("PERINGATAN: Variabel PHONE_NUMBER belum diisi!");
     }
   }
 
@@ -84,13 +90,7 @@ async function startBot() {
         text.toLowerCase().includes("!stiker")
       ) {
         const buffer = await downloadMediaMessage(msg, "buffer", {});
-        const sticker = new Sticker(buffer, {
-          pack: "Bot Stiker AI",
-          author: "Gemini WA",
-          type: StickerTypes.FULL,
-          quality: 70,
-        });
-        const stickerBuffer = await sticker.toBuffer();
+        const stickerBuffer = await makeStickerBuffer(buffer);
         await sock.sendMessage(from, { sticker: stickerBuffer }, { quoted: msg });
         return;
       }
