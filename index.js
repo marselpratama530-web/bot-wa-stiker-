@@ -3,6 +3,7 @@ const {
   useMultiFileAuthState,
   DisconnectReason,
   downloadMediaMessage,
+  fetchLatestBaileysVersion,
 } = require("@whiskeysockets/baileys");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const { Jimp } = require("jimp");
@@ -21,6 +22,8 @@ const model = genAI.getGenerativeModel({
     "Kamu adalah asisten AI WhatsApp yang ramah, santai, cerdas, dan membalas pesan dengan bahasa Indonesia sehari-hari yang singkat dan natural.",
 });
 
+let pairingRequested = false;
+
 async function makeStickerBuffer(buffer) {
   const image = await Jimp.read(buffer);
   image.contain({ w: 512, h: 512 });
@@ -29,27 +32,31 @@ async function makeStickerBuffer(buffer) {
 
 async function startBot() {
   const { state, saveCreds } = await useMultiFileAuthState("auth_info");
+  const { version } = await fetchLatestBaileysVersion();
 
   const sock = makeWASocket({
+    version,
     auth: state,
     logger: pino({ level: "silent" }),
     printQRInTerminal: false,
     browser: ["Ubuntu", "Chrome", "20.0.04"],
   });
 
-  if (!sock.authState.creds.registered) {
+  if (!sock.authState.creds.registered && !pairingRequested) {
     const phoneNumber = process.env.PHONE_NUMBER;
     if (phoneNumber) {
+      pairingRequested = true;
       setTimeout(async () => {
         try {
-          const code = await sock.requestPairingCode(phoneNumber.trim());
+          const cleanNumber = phoneNumber.replace(/[^0-9]/g, "");
+          const code = await sock.requestPairingCode(cleanNumber);
           console.log("========================================");
           console.log("KODE PAIRING WHATSAPP KAMU:", code);
           console.log("========================================");
         } catch (err) {
           console.error("Gagal meminta kode pairing:", err);
         }
-      }, 4000);
+      }, 5000);
     } else {
       console.log("PERINGATAN: Variabel PHONE_NUMBER belum diisi!");
     }
@@ -60,9 +67,14 @@ async function startBot() {
   sock.ev.on("connection.update", (update) => {
     const { connection, lastDisconnect } = update;
     if (connection === "close") {
-      const shouldReconnect =
-        lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
-      if (shouldReconnect) startBot();
+      const statusCode = lastDisconnect?.error?.output?.statusCode;
+      if (statusCode === DisconnectReason.loggedOut) {
+        console.log("Sesi logout. Hapus folder auth_info lalu restart.");
+      } else if (sock.authState.creds.registered) {
+        startBot();
+      } else {
+        console.log("Koneksi pairing ditutup. Tekan tombol Restart jika kode belum sempat dimasukkan.");
+      }
     } else if (connection === "open") {
       console.log("Berhasil terhubung ke WhatsApp!");
     }
