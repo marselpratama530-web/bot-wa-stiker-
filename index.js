@@ -5,7 +5,7 @@ const {
   downloadMediaMessage,
 } = require("@whiskeysockets/baileys");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
-const Jimp = require("jimp");
+const { Jimp } = require("jimp");
 const express = require("express");
 const pino = require("pino");
 
@@ -23,8 +23,8 @@ const model = genAI.getGenerativeModel({
 
 async function makeStickerBuffer(buffer) {
   const image = await Jimp.read(buffer);
-  image.contain(512, 512);
-  return await image.getBufferAsync(Jimp.MIME_PNG);
+  image.contain({ w: 512, h: 512 });
+  return await image.getBuffer("image/png");
 }
 
 async function startBot() {
@@ -84,7 +84,6 @@ async function startBot() {
       "";
 
     try {
-      // 1. FITUR UBAH GAMBAR JADI STIKER
       if (
         messageType === "imageMessage" &&
         text.toLowerCase().includes("!stiker")
@@ -95,7 +94,6 @@ async function startBot() {
         return;
       }
 
-      // 2. FITUR BALAS CHAT PAKAI GEMINI AI
       if (text.trim().length > 0) {
         const result = await model.generateContent(text);
         const reply = result.response.text();
