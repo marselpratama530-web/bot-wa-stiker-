@@ -24,6 +24,9 @@ const model = genAI.getGenerativeModel({
 
 let pairingRequested = false;
 
+// Menyimpan riwayat obrolan secara terpisah untuk masing-masing pengirim
+const chatSessions = new Map();
+
 async function makeStickerBuffer(buffer) {
   const image = await Jimp.read(buffer);
   image.contain({ w: 512, h: 512 });
@@ -96,6 +99,7 @@ async function startBot() {
       "";
 
     try {
+      // Fitur Stiker
       if (
         messageType === "imageMessage" &&
         text.toLowerCase().includes("!stiker")
@@ -106,9 +110,27 @@ async function startBot() {
         return;
       }
 
+      // Perintah Reset Ingatan Obrolan
+      if (text.trim().toLowerCase() === "!reset") {
+        chatSessions.delete(from);
+        await sock.sendMessage(
+          from,
+          { text: "Ingatan obrolan sudah di-reset! Silakan mulai topik baru." },
+          { quoted: msg }
+        );
+        return;
+      }
+
+      // Fitur Chat AI dengan Riwayat Obrolan
       if (text.trim().length > 0) {
-        const result = await model.generateContent(text);
+        if (!chatSessions.has(from)) {
+          chatSessions.set(from, model.startChat({ history: [] }));
+        }
+
+        const chat = chatSessions.get(from);
+        const result = await chat.sendMessage(text);
         const reply = result.response.text();
+
         await sock.sendMessage(from, { text: reply }, { quoted: msg });
       }
     } catch (error) {
