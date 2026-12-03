@@ -17,7 +17,7 @@ app.listen(PORT, () => console.log(`Server berjalan di port ${PORT}`));
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 const model = genAI.getGenerativeModel({
-  model: "gemini-2.5-flash",
+  model: "gemini-3.5-flash-lite",
   systemInstruction:
     "Kamu adalah asisten AI WhatsApp yang ramah, santai, cerdas, dan membalas pesan dengan bahasa Indonesia sehari-hari yang singkat dan natural.",
 });
@@ -27,7 +27,7 @@ let pairingRequested = false;
 async function makeStickerBuffer(buffer) {
   const image = await Jimp.read(buffer);
   image.contain({ w: 512, h: 512 });
-  return await image.getBuffer("image/png");
+  return await image.getBuffer("image/webp");
 }
 
 async function startBot() {
@@ -86,7 +86,7 @@ async function startBot() {
     if (!msg.message || msg.key.fromMe) return;
 
     const from = msg.key.remoteJid;
-    if (from.endsWith("@g.us")) return;
+    if (from === "status@broadcast" || from.endsWith("@g.us")) return;
 
     const messageType = Object.keys(msg.message)[0];
     const text =
